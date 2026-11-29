@@ -1180,18 +1180,18 @@ def style_plot(fig, height=390, showlegend=True):
         height=height,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family="Inter, Arial", size=14, color=TEXT),
+        font=dict(family="Inter, Arial", size=17, color=TEXT),
         margin=dict(l=42, r=22, t=12, b=42),
         showlegend=showlegend,
-        legend=dict(bgcolor="rgba(0,0,0,0)", font=dict(size=14, color=TEXT)),
-        hoverlabel=dict(bgcolor="#FFFFFF", font_size=15, font_color=TEXT, bordercolor=BORDER),
+        legend=dict(bgcolor="rgba(0,0,0,0)", font=dict(size=16, color=TEXT)),
+        hoverlabel=dict(bgcolor="#FFFFFF", font_size=17, font_color=TEXT, bordercolor=BORDER),
     )
     fig.update_layout(title_text="")
 
     fig.update_xaxes(gridcolor=GRID, zeroline=False, linecolor="#E0E9EB",
-                     tickfont=dict(size=14, color=TEXT), title_font=dict(size=15, color=TEXT))
+                     tickfont=dict(size=16, color=TEXT), title_font=dict(size=17, color=TEXT))
     fig.update_yaxes(gridcolor=GRID, zeroline=False, linecolor="#E0E9EB",
-                     tickfont=dict(size=14, color=TEXT), title_font=dict(size=15, color=TEXT))
+                     tickfont=dict(size=16, color=TEXT), title_font=dict(size=17, color=TEXT))
     return fig
 
 
@@ -1373,12 +1373,104 @@ def render_story_finding(title, evidence, next_step):
     )
 
 
+def render_oct11_kpi(
+    key, title, value, delta_text, delta_caption,
+    spark_values, spark_color, icon_svg, icon_tint,
+    value_long=False, delta_positive=True, use_bars=False
+):
+    with st.container(border=True, key=f"kpi_card_{key}"):
+        left, right = st.columns([2, 1], gap="small", vertical_alignment="top")
+
+        with left:
+            delta_class = "kpi-delta-row" if delta_positive else "kpi-delta-row kpi-delta-coral"
+            arrow = "↑" if delta_positive else "↓"
+            value_cls = "kpi-big-value kpi-big-value-compact" if value_long else "kpi-big-value"
+
+            st.markdown(
+                f"""
+                <div class="kpi-header-row">
+                    <div class="kpi-icon kpi-icon-{icon_tint}">{icon_svg}</div>
+                    <div class="kpi-title">{html.escape(title)}</div>
+                </div>
+                <div class="{value_cls}" style="margin-top: 0.5rem;">{html.escape(str(value))}</div>
+                <div class="{delta_class}" style="margin-top: 0.35rem;">
+                    <span class="kpi-delta-arrow">{arrow}</span>
+                    <span>{html.escape(delta_text)}</span>
+                    <span class="kpi-delta-caption">{html.escape(delta_caption)}</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        with right:
+            if use_bars:
+                fig = go.Figure()
+                fig.add_trace(go.Bar(
+                    x=list(range(len(spark_values))),
+                    y=spark_values,
+                    marker=dict(
+                        color=[hex_to_rgba(spark_color, 0.30 + 0.55 * (i / max(len(spark_values) - 1, 1)))
+                               for i in range(len(spark_values))],
+                        line=dict(width=0),
+                    ),
+                    hoverinfo="skip", showlegend=False,
+                ))
+            else:
+                fig = go.Figure()
+                fig.add_trace(go.Scatter(
+                    x=list(range(len(spark_values))), y=spark_values,
+                    mode="lines",
+                    line=dict(color=hex_to_rgba(spark_color, 0.18), width=7),
+                    hoverinfo="skip", showlegend=False,
+                ))
+                fig.add_trace(go.Scatter(
+                    x=list(range(len(spark_values))), y=spark_values,
+                    mode="lines+markers",
+                    line=dict(color=spark_color, width=2),
+                    marker=dict(size=3.5, color=spark_color),
+                    fill="tozeroy",
+                    fillcolor=hex_to_rgba(spark_color, 0.10),
+                    hoverinfo="skip", showlegend=False,
+                ))
+
+            fig.update_layout(
+                template=None,
+                height=80,
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                margin=dict(l=0, r=0, t=6, b=2),
+                bargap=0.4,
+                showlegend=False,
+            )
+            fig.update_xaxes(visible=False, fixedrange=True)
+            fig.update_yaxes(visible=False, fixedrange=True)
+
+            st.plotly_chart(
+                fig, width="stretch",
+                config=CLEAN_CONFIG,
+                key=f"spark_{key}",
+            )
+
+
+
 def render_story_metric(label, value, detail, icon=ICON_DOC):
+
+    tint = {
+        ICON_DOC: "teal",
+        ICON_TAG: "blue",
+        ICON_CLOCK: "coral",
+        ICON_CHECK: "green",
+        ICON_CALENDAR: "blue",
+    }.get(icon, "teal")
+
     st.markdown(
-        '<div class="story-metric"><div class="story-metric-label">'
-        f'<span class="story-metric-icon">{icon}</span>{html.escape(label)}</div>'
+        f'<div class="story-metric" title="{html.escape(str(detail), quote=True)}">'
+        '<div class="kpi-header-row">'
+        f'<div class="kpi-icon kpi-icon-{tint}">{icon}</div>'
+        f'<div class="kpi-title">{html.escape(label)}</div>'
+        '</div>'
         f'<div class="story-metric-value">{html.escape(str(value))}</div>'
-        f'<div class="story-metric-detail">{html.escape(detail)}</div></div>',
+        '</div>',
         unsafe_allow_html=True,
     )
 
@@ -1386,18 +1478,23 @@ def render_story_metric(label, value, detail, icon=ICON_DOC):
 def render_quick_notes(items, compact=False):
     rows = "".join(f'<li>{html.escape(item)}</li>' for item in items)
     css_class = "quick-notes quick-notes-compact" if compact else "quick-notes"
-    st.markdown(f'<div class="{css_class}"><div class="quick-notes-title">Diễn giải nhanh</div>'
-                f'<ul>{rows}</ul></div>', unsafe_allow_html=True)
+    with st.expander("Diễn giải thêm"):
+
+        st.markdown(
+            f'<div class="{css_class}">'
+            f'<ul>{rows}</ul></div>',
+            unsafe_allow_html=True,
+        )
 
 
 def render_story_plot(fig, height=320):
-    style_plot(fig, height=height)
-    fig.update_traces(textposition="outside", textfont=dict(size=14, color=TEXT),
+    style_plot(fig, height=max(height, 400))
+    fig.update_traces(textposition="outside", textfont=dict(size=16, color=TEXT),
                       cliponaxis=False, selector=dict(type="bar"))
     has_series = len({trace.name for trace in fig.data}) > 1
     fig.update_layout(margin=dict(l=12, r=20, t=44 if has_series else 12, b=48),
                       showlegend=has_series, legend_title_text="",
-                      legend=dict(orientation="h", x=0, y=1.04, yanchor="bottom", font_size=14))
+                      legend=dict(orientation="h", x=0, y=1.04, yanchor="bottom", font_size=16))
     st.plotly_chart(fig, width="stretch", config=CLEAN_CONFIG)
 
 
@@ -1591,7 +1688,51 @@ def compare_snapshot_version():
         ids = [r["scope_id"] for r in rows]
         latest = conn.execute("SELECT run_id,status,finished_at FROM public.nyc311_rental_sync_runs "
                               "WHERE scope_id=ANY(%s) ORDER BY started_at DESC LIMIT 1", (ids,)).fetchone()
-    return json.dumps({"coverage": rows, "attempt": latest}, default=str, sort_keys=True)
+        stats = conn.execute(
+            """
+            WITH successful AS (
+                SELECT
+                    scope_id,
+                    finished_at,
+                    inserted_rows,
+                    updated_rows,
+                    (finished_at AT TIME ZONE 'UTC')::date AS sync_day
+
+                FROM public.nyc311_rental_sync_runs
+
+                WHERE scope_id = ANY(%s)
+                  AND status = 'complete'
+                  AND finished_at IS NOT NULL
+                  AND plan->>'operation' =
+                      'scheduled_full_reconciliation'
+            )
+
+            SELECT
+                MAX(sync_day) AS sync_day,
+                MAX(finished_at) AS finished_at,
+                COALESCE(SUM(inserted_rows), 0) AS inserted_rows,
+                COALESCE(SUM(updated_rows), 0) AS updated_rows,
+                COUNT(DISTINCT scope_id) AS scope_count
+
+            FROM successful
+
+            WHERE sync_day = (
+                SELECT MAX(sync_day)
+                FROM successful
+            )
+            """,
+            (ids,),
+        ).fetchone()
+
+    return json.dumps(
+        {
+            "coverage": rows,
+            "attempt": latest,
+            "sync_stats": stats,
+        },
+        default=str,
+        sort_keys=True,
+    )
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -1641,8 +1782,8 @@ def load_compare_snapshot(data_version="", borough=None, incident_zip=None):
             coverage, latest = [], None
             query = "SELECT "+fields+" FROM public.nyc311_rental_demo d WHERE FALSE"
             query_params = ()
-        rows = conn.execute(query+" LIMIT 50001", query_params).fetchall()
-        if len(rows) > 50000:
+        rows = conn.execute(query+" LIMIT 100001", query_params).fetchall()
+        if len(rows) > 100000:
             raise ValueError("Dashboard scope exceeds supported size; no truncation published")
     frame = pd.DataFrame(rows, columns=RENTAL_FIELDS)
     for col in ("created_date", "closed_date", "resolution_action_updated_date"):
@@ -1652,9 +1793,28 @@ def load_compare_snapshot(data_version="", borough=None, incident_zip=None):
     # Keep the audited ETL key, which includes ZIP and preserves missing-BBL groups.
     if not frame.empty:
         published = [r for r in coverage if r["scope_id"] in scope_ids]
-        mask = frame.apply(lambda row: any(compare_scope_matches(row, r["scope"])
-                           and pd.Timestamp(r["coverage_start"]) <= row.created_date < pd.Timestamp(r["coverage_end"])
-                           and row.complaint_type in r["scope"]["complaint_types"] for r in published), axis=1)
+        mask = pd.Series(False, index=frame.index)
+
+        for row in published:
+
+            scope = row["scope"]
+
+            current = (
+                frame.borough.isin(scope["boroughs"])
+                & frame.incident_zip.isin(scope["incident_zips"])
+                & frame.complaint_type.isin(scope["complaint_types"])
+                & frame.created_date.ge(
+                    pd.Timestamp(row["coverage_start"])
+                )
+                & frame.created_date.lt(
+                    pd.Timestamp(row["coverage_end"])
+                )
+            )
+
+            if scope.get("bbls"):
+                current &= frame.bbl.isin(scope["bbls"])
+
+            mask |= current
         frame = frame.loc[mask & frame.location_key.notna()].copy()
         frame = compare_geography(frame, borough, incident_zip)
     return frame, coverage, latest
@@ -1694,36 +1854,31 @@ def select_compare_examples(keys):
 
 
 def render_compare_hero():
-    st.markdown(
-        '<header class="compare-hero"><div class="compare-hero-copy">'
-        '<p class="compare-overline">Tư vấn thuê nhà từ dữ liệu NYC 311</p>'
-        '<h1>So sánh địa chỉ trước khi thuê</h1>'
-        '<p class="compare-subtitle">Xem lịch sử phản ánh để biết cần kiểm tra gì trước khi quyết định thuê.</p>'
-        '</div><aside class="compare-borough-card">'
-        '<span class="compare-borough-icon" aria-hidden="true">'
-        '<svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/>'
-        '<circle cx="12" cy="10" r="2.5"/></svg></span>'
-        '<div><p>Mỗi quận một khu vực đã thu thập</p>'
-        '<strong>5 quận · 5 ZIP</strong></div></aside></header>',
-        unsafe_allow_html=True,
+
+    render_story_hero(
+        "So sánh địa chỉ",
+        "",
+        "",
+        "Từ 2022",
+        "Lịch sử dữ liệu",
     )
 
 
 def render_compare_plot(fig, height=320):
     # Keep these presentation changes local to the comparison mode.
-    style_plot(fig, height=height)
-    fig.update_traces(textposition="outside", textfont=dict(size=14, color=TEXT),
+    style_plot(fig, height=max(height, 400))
+    fig.update_traces(textposition="outside", textfont=dict(size=16, color=TEXT),
                       cliponaxis=False, selector=dict(type="bar"))
     for trace in fig.select_traces(selector=dict(type="bar")):
         trace.update(text=[f"{value:,.0f}" if pd.notna(value) and value else "" for value in trace.x],
                      texttemplate="%{text}")
-    fig.update_layout(font_size=14, hoverlabel_font_size=15,
+    fig.update_layout(font_size=16, hoverlabel_font_size=17,
                       margin=dict(l=12, r=20, t=58, b=48),
                       showlegend=len({trace.name for trace in fig.data}) > 1,
                       legend_title_text="", legend=dict(orientation="h", x=0, y=1.06,
-                                                        yanchor="bottom", font_size=14))
-    fig.update_xaxes(tickfont_size=14, title_font_size=15)
-    fig.update_yaxes(tickfont_size=14, title_font_size=15)
+                                                        yanchor="bottom", font_size=16))
+    fig.update_xaxes(tickfont_size=16, title_font_size=17)
+    fig.update_yaxes(tickfont_size=16, title_font_size=17)
     # Thin crowded quarter labels only; keep all points and their hover details.
     if fig.layout.xaxis.tickmode == "array" and len(fig.layout.xaxis.tickvals) > 5:
         step = (len(fig.layout.xaxis.tickvals) + 4) // 5
@@ -1764,10 +1919,148 @@ def render_compare_source(df, coverage, latest):
             st.dataframe(pd.DataFrame(aliases), hide_index=True, width="stretch")
 
 
-@st.fragment(run_every="60s")
 def render_compare():
     render_compare_hero()
-    st.markdown('<div class="scope-note">Dữ liệu địa chỉ · <b>5 ZIP đã thu thập, mỗi quận 1 ZIP</b></div>', unsafe_allow_html=True)
+    refresh_col, status_col = st.columns([1, 3])
+
+    with refresh_col:
+
+        if st.button(
+            "Làm mới dữ liệu",
+            key="compare_refresh",
+            icon=":material/refresh:",
+            help="Đọc lại dữ liệu đã công bố từ Supabase.",
+        ):
+            load_compare_snapshot.clear()
+
+    try:
+
+        version = compare_snapshot_version()
+        version_data = json.loads(version)
+        catalog = version_data["coverage"]
+
+    except Exception:
+
+        version = None
+        version_data = {}
+        catalog = []
+
+    if version is not None:
+
+        pairs = {
+            (borough, zipcode)
+
+            for row in catalog
+
+            for borough in row["scope"]["boroughs"]
+
+            for zipcode in row["scope"]["incident_zips"]
+        }
+
+        borough_count = len(
+            {borough for borough, zipcode in pairs}
+        )
+
+        total_requests = sum(
+            int(row.get("actual_rows") or 0)
+            for row in catalog
+        )
+
+        stats = version_data.get("sync_stats") or {}
+
+        has_sync = bool(stats.get("finished_at"))
+
+        with status_col:
+
+            if has_sync:
+
+                stamp = pd.Timestamp(
+                    stats["finished_at"]
+                )
+
+                if stamp.tzinfo is None:
+                    stamp = stamp.tz_localize("UTC")
+
+                stamp = stamp.tz_convert(
+                    "Asia/Ho_Chi_Minh"
+                )
+
+                st.markdown(
+                    f"**Đồng bộ:** "
+                    f"{stamp:%d/%m/%Y %H:%M} (VN)"
+                    f" · {stats['scope_count']}/{len(catalog)} ZIP"
+                )
+
+            else:
+
+                st.markdown(
+                    "Chưa xác nhận được lần đồng bộ."
+                )
+
+        columns = st.columns(4, gap="medium")
+
+        with columns[0]:
+
+            render_story_metric(
+                "Phạm vi dữ liệu",
+                f"{len(pairs)} ZIP",
+                f"{borough_count}/5 quận",
+                ICON_TAG,
+            )
+
+        with columns[1]:
+
+            render_story_metric(
+                "Tổng yêu cầu",
+                f"{total_requests:,}",
+                "Tổng số dòng đã công bố theo các phạm vi",
+                ICON_DOC,
+            )
+
+        with columns[2]:
+
+            render_story_metric(
+                "Thêm mới",
+                f"+{int(stats['inserted_rows']):,}"
+                if has_sync else "—",
+                "Tổng yêu cầu thêm trong ngày UTC đồng bộ gần nhất",
+                ICON_CHECK,
+            )
+
+        with columns[3]:
+
+            render_story_metric(
+                "Cập nhật",
+                f"{int(stats['updated_rows']):,}"
+                if has_sync else "—",
+                "Tổng lượt cập nhật trong ngày UTC đồng bộ gần nhất",
+                ICON_CLOCK,
+            )
+
+        if has_sync:
+
+            st.markdown(
+                f"**Ngày thống kê đồng bộ:** "
+                f"{stats['sync_day']} (UTC)"
+                " · Không gồm backfill."
+            )
+
+        attempt = version_data.get("attempt") or {}
+
+        if attempt.get("status") == "failed":
+
+            st.warning(
+                "Lượt cập nhật gần nhất thất bại. "
+                "Đang sử dụng dữ liệu đã công bố."
+            )
+
+    else:
+
+        with status_col:
+
+            st.warning(
+                "Chưa kết nối được dữ liệu Supabase."
+            )
     with st.container(border=True, key="compare_filters"):
         render_chart_header("1. Chọn phạm vi và địa chỉ")
         borough_col, zip_col, address_col = st.columns([1, .85, 1.8], gap="medium")
@@ -1778,8 +2071,10 @@ def render_compare():
                                    key="compare_borough", on_change=reset_compare_geography, args=(True,))
         zip_rendered = False
         try:
-            version = compare_snapshot_version()
-            catalog = json.loads(version)["coverage"]
+            if version is None:
+                raise ValueError(
+                    "Published coverage unavailable"
+                )
             areas = [r for r in catalog if not borough or borough in r["scope"]["boroughs"]]
             zip_options = sorted({z for r in areas for z in r["scope"]["incident_zips"]})
             if st.session_state.get("compare_zip") not in [None]+zip_options:
@@ -1791,7 +2086,40 @@ def render_compare():
                                             placeholder="Chọn ZIP đã có dữ liệu",
                                             disabled=not zip_options, on_change=reset_compare_geography)
             zip_rendered = True
-            df, all_coverage, latest = load_compare_snapshot(version, borough=borough, incident_zip=incident_zip)
+            selected_areas = [
+
+                row for row in areas
+
+                if not incident_zip
+                or incident_zip in row["scope"]["incident_zips"]
+            ]
+
+            row_count = sum(
+                int(row.get("actual_rows") or 0)
+                for row in selected_areas
+            )
+
+            if row_count > 100_000:
+
+                with address_col:
+
+                    st.multiselect(
+                        "Địa chỉ (tối đa 3)",
+                        [],
+                        disabled=True,
+                    )
+
+                st.info(
+                    "Chọn quận hoặc ZIP để thu hẹp phạm vi."
+                )
+
+                return
+
+            df, all_coverage, latest = load_compare_snapshot(
+                version,
+                borough=borough,
+                incident_zip=incident_zip,
+            )
         except Exception:
             if not zip_rendered:
                 with zip_col:
@@ -1817,9 +2145,70 @@ def render_compare():
             labels[key] = label
         if "compare_selected" in st.session_state:
             st.session_state["compare_selected"] = [k for k in st.session_state["compare_selected"] if k in labels][:3]
+        # COMPARE ADDRESS FIX V6
+
+        display_to_key = {}
+        key_to_display = {}
+
+        for location_key, label in labels.items():
+
+            display = str(label)
+
+            while display in display_to_key:
+                display += f" [{location_key}]"
+
+            display_to_key[display] = location_key
+            key_to_display[location_key] = display
+
+        widget_key = "compare_address_labels_v6"
+
+        pending = st.session_state.pop(
+            "compare_selected", None
+        )
+
+        current = st.session_state.get(
+            widget_key, []
+        )
+
+        if not isinstance(current, list):
+            current = []
+
+        if pending is not None:
+
+            clean_selection = [
+                key_to_display[k]
+                for k in pending
+                if k in key_to_display
+            ][:3]
+
+        else:
+
+            clean_selection = [
+                str(label)
+                for label in current
+                if str(label) in display_to_key
+            ][:3]
+
+        if pending is not None or current != clean_selection:
+            st.session_state[widget_key] = clean_selection
+
         with address_col:
-            selected = st.multiselect("Địa chỉ (tối đa 3)", list(labels), format_func=labels.get, max_selections=3,
-                                      key="compare_selected", disabled=not labels, placeholder="Gõ địa chỉ để tìm", wrap=True)
+
+            selected_labels = st.multiselect(
+                "??a ch? (t?i ?a 3)",
+                options=list(display_to_key),
+                max_selections=3,
+                key=widget_key,
+                disabled=not display_to_key,
+                placeholder="G? ??a ch? ?? t?m",
+                wrap=True,
+            )
+
+        selected = [
+            display_to_key[label]
+            for label in selected_labels
+            if label in display_to_key
+        ]
         time_col, type_col = st.columns([1, 2], gap="medium")
         with time_col:
             period = st.selectbox("Khoảng thời gian", ["Toàn bộ đã thu thập", "365 ngày gần nhất", "24 tháng gần nhất"],
@@ -2167,7 +2556,7 @@ def historical_district_map_figure(districts, geojson, geo_key, use_rate=False, 
         hoverlabel=dict(font_size=15, bgcolor="#FFFFFF", font_color=TEXT),
         coloraxis_colorbar=dict(
             title=dict(text="Yêu cầu /<br>1.000 dân" if use_rate else "Số yêu cầu", font=dict(size=14)),
-            thickness=18, len=0.78, outlinewidth=0, tickfont=dict(size=14, color=TEXT),
+            thickness=18, len=0.78, outlinewidth=0, tickfont=dict(size=16, color=TEXT),
             tickformat=",.4~g" if use_rate else ",.0f",
         ),
     )
@@ -2180,7 +2569,7 @@ def load_history_table(path, version):
 
 
 def render_history_chart(fig, height=330):
-    render_story_plot(fig, max(height, 340))
+    render_story_plot(fig, max(height, 420))
 
 
 def render_history():
@@ -2227,7 +2616,10 @@ def render_history():
     st.markdown('<div class="scope-note">Dữ liệu toàn thành phố · <b>5 quận · 2022–2025</b></div>', unsafe_allow_html=True)
     if borough or complaint or years != [2022, 2023, 2024, 2025]:
         st.write(f"Đang xem {int(frame.requests.sum()):,} yêu cầu · {scope_name}")
-    page = st.radio("Hành trình khám phá", ["Tổng quan", "Theo thời gian", "Theo khu vực"], horizontal=True, key="history_view", label_visibility="collapsed")
+    page = st.session_state.get(
+        "oct11_page",
+        "Tổng quan",
+    )
     annual = frame.groupby("year").requests.sum().reindex(years, fill_value=0).reset_index()
     first, last = annual.iloc[0], annual.iloc[-1]
     difference = int(last.requests-first.requests)
@@ -2249,7 +2641,34 @@ def render_history():
                 st.warning("Chưa đối chiếu được chỉ số đóng hồ sơ theo bộ lọc. Không tính thay bằng số liệu gần đúng.")
         columns = st.columns(4, gap="medium")
         with columns[0]:
-            render_story_metric("Tổng số yêu cầu", f"{total:,}", f"{len(years)} năm trong bộ lọc", ICON_DOC)
+            if (
+                len(years) > 1
+                and difference
+                and change is not None
+            ):
+
+                render_oct11_kpi(
+                    key="historical_total",
+                    title="Tổng số yêu cầu",
+                    value=f"{total:,}",
+                    delta_text=f"{abs(change):.1f}%",
+                    delta_caption=f"{years[-1]}/{years[0]}",
+                    spark_values=annual.requests.tolist(),
+                    spark_color=TEAL,
+                    icon_svg=ICON_DOC,
+                    icon_tint="teal",
+                    value_long=True,
+                    delta_positive=difference > 0,
+                )
+
+            else:
+
+                render_story_metric(
+                    "Tổng số yêu cầu",
+                    f"{total:,}",
+                    f"{len(years)} năm",
+                    ICON_DOC,
+                )
         with columns[1]:
             render_story_metric("Loại phản ánh", f"{frame.complaint_type.nunique():,}", "Trong bộ lọc đang chọn", ICON_TAG)
         with columns[2]:
@@ -2269,7 +2688,7 @@ def render_history():
         else:
             main_note = f"Năm {years[0]} ghi nhận {total:,} yêu cầu. Chọn thêm năm để đối chiếu mức thay đổi."
             driver = "Chưa diễn giải tăng hoặc giảm từ dữ liệu một năm."
-        chart_col, findings_col = st.columns([1.6, 1], gap="medium")
+        chart_col, findings_col = st.columns([2.4, 1], gap="medium")
         with chart_col, st.container(border=True):
             render_chart_header("Số yêu cầu thay đổi thế nào qua các năm?", "Yêu cầu tạo trong từng năm · cùng bộ lọc")
             annual["Năm"] = annual.year.astype(str)
@@ -2392,7 +2811,7 @@ def render_history():
         unknown = int(areas.loc[areas.per_1000.isna(),"requests"].sum())
         with st.expander("Nguồn dữ liệu và cách tính"):
             st.write("Bản đồ sử dụng ranh giới địa bàn cộng đồng và bảng tổng hợp lịch sử toàn thành phố 2022–2025 "
-                     "đã có của dự án, tách biệt dữ liệu so sánh địa chỉ trong 5 ZIP.")
+                     "đã có của dự án, tách biệt dữ liệu so sánh địa chỉ trong các ZIP đã công bố.")
             st.write(f"Yêu cầu trên 1.000 dân = tổng yêu cầu trong {len(years)} năm đang chọn ÷ dân số Census 2020 × 1.000. "
                      "Mẫu số cố định; đây là số cộng dồn, không phải bình quân năm hay tỷ lệ người dân gặp vấn đề.")
             st.write("Bản đồ hiển thị 59 địa bàn cộng đồng có dân số, giới hạn theo quận đang chọn. "
@@ -2406,11 +2825,11 @@ def render_history():
             st.dataframe(areas[["area","requests","population_2020","per_1000"]].rename(columns={"area":"Khu vực","requests":"Số yêu cầu",
                          "population_2020":"Dân số 2020","per_1000":"Yêu cầu / 1.000 dân"}), hide_index=True, width="stretch")
         render_story_finding("Trước khi so sánh địa chỉ",
-                             "Số liệu toàn thành phố không kết luận tình trạng một địa chỉ. Phần so sánh dùng dữ liệu riêng của 5 ZIP đã thu thập, mỗi quận một ZIP.",
+                             "Số liệu toàn thành phố không kết luận tình trạng một địa chỉ. Phần so sánh dùng dữ liệu riêng của các ZIP đã được công bố.",
                              "")
     with st.expander("Nguồn dữ liệu và phương pháp lịch sử"):
         st.write(f"Kho toàn thành phố gồm {int(cube.requests.sum()):,} yêu cầu tạo trong 48 tháng 2022–2025. "
-                 "Trang đọc các bảng tổng hợp Parquet, tách biệt dữ liệu so sánh địa chỉ trong 5 ZIP đã thu thập.")
+                 "Trang đọc các bảng tổng hợp Parquet, tách biệt dữ liệu so sánh địa chỉ trong các ZIP đã được công bố.")
         st.write("Đóng góp là số yêu cầu từng loại ở năm cuối trừ năm đầu trong bộ lọc; giữ cả loại xuất hiện hoặc mất đi. "
                  "Không chia cho tổng thay đổi vì tổng có thể bằng 0 hoặc âm. Nhóm còn lại bảo toàn tổng.")
         st.write("Đặc điểm theo tháng dùng cùng tập năm lịch đầy đủ; trung bình tháng không phải tốc độ mỗi ngày. "
@@ -2486,8 +2905,45 @@ st.markdown("<style>" + (PROJECT_ROOT / "dashboard" / "interface.css").read_text
 with st.sidebar:
     st.markdown('<div class="sidebar-brand">NYC 311 <span class="brand-accent">Analytics</span></div>'
                 '<div class="sidebar-subtitle">Hiểu dữ liệu · đặt đúng câu hỏi</div>', unsafe_allow_html=True)
-    mode = st.radio("Chế độ", ["So sánh địa chỉ", "Khám phá lịch sử NYC 311"], key="app_mode")
-    scope = "Địa chỉ · 5 ZIP đã thu thập" if mode == "So sánh địa chỉ" else "Toàn thành phố · 2022–2025"
+    # NYC311 RESTORE OCT11 V4
+
+    pages = {
+        "Tổng quan": ":material/home:",
+        "Theo thời gian": ":material/schedule:",
+        "Theo khu vực": ":material/map:",
+        "So sánh địa chỉ": ":material/compare_arrows:",
+    }
+
+    if st.session_state.get("oct11_page") not in pages:
+        st.session_state["oct11_page"] = "Tổng quan"
+
+    def change_oct11_page(value):
+        st.session_state["oct11_page"] = value
+
+    with st.container(key="sidebar_nav"):
+
+        for name, icon in pages.items():
+
+            st.button(
+                name,
+                key=f"oct11_nav_{name}",
+                icon=icon,
+                type=(
+                    "primary"
+                    if st.session_state["oct11_page"] == name
+                    else "tertiary"
+                ),
+                width="stretch",
+                on_click=change_oct11_page,
+                args=(name,),
+            )
+
+    mode = (
+        "So sánh địa chỉ"
+        if st.session_state["oct11_page"] == "So sánh địa chỉ"
+        else "Khám phá lịch sử NYC 311"
+    )
+    scope = "Dữ liệu địa chỉ · Từ 2022" if mode == "So sánh địa chỉ" else "Toàn thành phố · 2022–2025"
     st.markdown(f'<div class="scope-sidebar">{scope}</div>', unsafe_allow_html=True)
 if mode == "So sánh địa chỉ":
     st.markdown("<style>" + (PROJECT_ROOT / "dashboard" / "compare.css").read_text(encoding="utf-8") + "</style>",

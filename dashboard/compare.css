@@ -203,3 +203,77 @@ body:has(.st-key-compare_page) [role="listbox"] [role="option"] { font-size: 16p
     .st-key-compare_page .st-key-compare_filters { padding: 16px; }
     .st-key-compare_page .chart-title, .st-key-compare_page .section-title { font-size: 20px !important; }
 }
+
+
+/* OCTOBER 11 CLEAN COMPARE */
+
+.st-key-compare_page .hero-shell {
+    min-height: 100px !important;
+}
+
+.st-key-compare_page .chart-title,
+.st-key-compare_page .section-title {
+    font-size: 23px !important;
+    font-weight: 750 !important;
+}
+
+.st-key-compare_page .chart-subtitle,
+.st-key-compare_page .hero-subtitle,
+.st-key-compare_page .hero-kicker,
+.st-key-compare_page .story-metric-detail {
+    display: none !important;
+}
+
+.st-key-compare_page .st-key-compare_filters {
+    background:
+        linear-gradient(
+            145deg,
+            #FFFFFF,
+            #F5FBFC
+        ) !important;
+
+    border: 1px solid #D7E6EC !important;
+    border-radius: 14px !important;
+    padding: 20px !important;
+
+    box-shadow:
+        0 5px 18px rgba(16,42,67,.04) !important;
+}
+
+.st-key-compare_page
+[data-testid="stWidgetLabel"] p,
+
+.st-key-compare_page
+[data-testid="stSelectbox"] input,
+
+.st-key-compare_page
+[data-testid="stMultiSelect"] input {
+    font-size: 17px !important;
+}
+
+.st-key-compare_page .compare-meta {
+    font-size: 16px !important;
+}
+
+.st-key-compare_page .address-heading {
+    font-size: 21px !important;
+    font-weight: 750 !important;
+}
+
+.st-key-compare_refresh button {
+    background: #0D7180 !important;
+    border-color: #0D7180 !important;
+    color: #FFFFFF !important;
+    border-radius: 9px !important;
+    font-weight: 650 !important;
+}
+
+.st-key-compare_refresh button:hover {
+    background: #159AA8 !important;
+    border-color: #159AA8 !important;
+}
+
+.st-key-compare_refresh button p {
+    color: #FFFFFF !important;
+    font-size: 17px !important;
+}
