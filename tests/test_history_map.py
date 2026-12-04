@@ -137,8 +137,7 @@ class HistoricalMapTests(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
         st.cache_data.clear()
         app = AppTest.from_file(str(ROOT / "dashboard/app.py"), default_timeout=45)
-        app.session_state["app_mode"] = "Khám phá lịch sử NYC 311"
-        app.session_state["history_view"] = "Theo khu vực"
+        app.session_state["oct11_page"] = "Theo khu vực"
         with patch("psycopg.connect", side_effect=AssertionError("History must not read address data")):
             app.run()
             for borough, size in ((None, 59), ("MANHATTAN", 12), ("BRONX", 12),
@@ -177,7 +176,7 @@ class HistoricalMapTests(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
         st.cache_data.clear()
         app = AppTest.from_file(str(ROOT / "dashboard/app.py"), default_timeout=45)
-        for key, value in {"app_mode": "Khám phá lịch sử NYC 311", "history_view": "Theo khu vực",
+        for key, value in {"oct11_page": "Theo khu vực",
                            "history_years": [2022], "history_borough": "BRONX",
                            "history_complaint": "Bridge Condition"}.items():
             app.session_state[key] = value

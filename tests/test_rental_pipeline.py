@@ -360,19 +360,20 @@ class RuntimeDashboardTests(unittest.TestCase):
                 patch("requests.Session.get",side_effect=AssertionError("Dashboard called HTTP")):
             connect_mock.return_value.__enter__.return_value=conn
             app=AppTest.from_file(str(ROOT/"dashboard/app.py"),default_timeout=45).run()
+            next(x for x in app.button if x.key=="oct11_nav_So sánh địa chỉ").click().run()
             self.assertEqual(len(app.exception),0)
             self.assertEqual(len(next(x for x in app.selectbox if x.key=="compare_borough").options),6)
-            self.assertEqual(len(next(x for x in app.multiselect if x.key=="compare_selected").options),5)
+            self.assertEqual(len(next(x for x in app.multiselect if x.key=="compare_address_labels_v6").options),5)
             for b,z in regions:
                 next(x for x in app.selectbox if x.key=="compare_borough").set_value(b).run()
                 self.assertEqual(len(app.exception),0)
                 self.assertEqual(next(x for x in app.selectbox if x.key=="compare_zip").value,None)
-                self.assertEqual(next(x for x in app.multiselect if x.key=="compare_selected").value,[])
+                self.assertEqual(next(x for x in app.multiselect if x.key=="compare_address_labels_v6").value,[])
                 next(x for x in app.selectbox if x.key=="compare_zip").set_value(z).run()
-                addresses=next(x for x in app.multiselect if x.key=="compare_selected")
+                addresses=next(x for x in app.multiselect if x.key=="compare_address_labels_v6")
                 self.assertEqual(len(addresses.options),1)
-                key=clean.loc[clean.borough.eq(b)&clean.incident_zip.eq(z),"location_key"].iloc[0]
-                addresses.set_value([key]).run()
+                self.assertEqual(addresses.options, ["10 TEST STREET"])
+                addresses.set_value([addresses.options[0]]).run()
                 self.assertEqual(len(app.exception),0)
                 self.assertEqual(app.dataframe[0].value["Số yêu cầu"].tolist(),[1])
             # A scope that ceases to be valid must not retain its address or show false zero.
@@ -380,7 +381,7 @@ class RuntimeDashboardTests(unittest.TestCase):
             app.run()
             self.assertEqual(len(app.exception),0)
             self.assertTrue(any("Chưa có dữ liệu chi tiết được công bố cho Staten Island" in x.value for x in app.info))
-            self.assertTrue(next(x for x in app.multiselect if x.key=="compare_selected").disabled)
+            self.assertTrue(next(x for x in app.multiselect if x.key=="compare_address_labels_v6").disabled)
             details=[sql for sql,args in statements if "FROM public.nyc311_rental_demo" in sql]
             self.assertTrue(all("m.unique_key=d.unique_key" in sql and "d.created_date<c.coverage_end" in sql for sql in details))
         st.cache_data.clear()
@@ -425,17 +426,18 @@ class RuntimeDashboardTests(unittest.TestCase):
                 patch("requests.Session.get", side_effect=AssertionError("Dashboard called HTTP")):
             connect_mock.return_value.__enter__.return_value = conn
             app = AppTest.from_file(str(ROOT / "dashboard/app.py"), default_timeout=45).run()
+            next(x for x in app.button if x.key == "oct11_nav_So sánh địa chỉ").click().run()
             self.assertEqual(len(app.exception), 0)
             self.assertEqual(len(app.error), 0)
-            self.assertEqual(len(app.multiselect[0].options), 3)
-            self.assertEqual(app.multiselect[0].value, [])
-            self.assertTrue(all("11377" not in label for label in app.multiselect[0].options))
-            app.button[0].click().run()
+            self.assertEqual(len(next(x for x in app.multiselect if x.key == "compare_address_labels_v6").options), 3)
+            self.assertEqual(next(x for x in app.multiselect if x.key == "compare_address_labels_v6").value, [])
+            self.assertTrue(all("11377" not in label for label in next(x for x in app.multiselect if x.key == "compare_address_labels_v6").options))
+            next(x for x in app.button if x.key == "compare_examples").click().run()
             self.assertEqual(len(app.exception), 0)
-            self.assertEqual(len(app.multiselect[0].value), 2)
-            keys = clean.location_key.tolist()
+            self.assertEqual(len(next(x for x in app.multiselect if x.key == "compare_address_labels_v6").value), 2)
+            keys = clean.address_normalized.tolist()
             for count in (1, 2, 3):
-                app.multiselect[0].set_value(keys[:count]).run()
+                next(x for x in app.multiselect if x.key == "compare_address_labels_v6").set_value(keys[:count]).run()
                 self.assertEqual(len(app.exception), 0)
                 self.assertEqual(len(app.error), 0)
                 self.assertEqual(len(app.dataframe[0].value), count)
@@ -446,15 +448,15 @@ class RuntimeDashboardTests(unittest.TestCase):
             next(x for x in app.selectbox if x.key == "compare_period").set_value("365 ngày gần nhất").run()
             self.assertEqual(app.dataframe[0].value["Số yêu cầu"].tolist(), [1, 1, 0])
             self.assertTrue(any("Phản ánh gần nhất được ghi nhận vào 02/01/2022." in x.value for x in app.info))
-            app.multiselect[1].set_value(["PLUMBING"]).run()
+            next(x for x in app.multiselect if x.key == "compare_types").set_value(["PLUMBING"]).run()
             self.assertEqual(len(app.exception), 0)
             self.assertEqual(len(app.get("plotly_chart")), 0)
             next(x for x in app.selectbox if x.key == "compare_period").set_value("Toàn bộ đã thu thập").run()
             self.assertTrue(any("Chưa thấy phản ánh phù hợp với bộ lọc này" in message.value for message in app.info))
             self.assertEqual({expander.label for expander in app.expander}, {"Nguồn dữ liệu và phương pháp"})
             # The PostgreSQL version poll must invalidate the heavy cached table after publication.
-            app.multiselect[0].set_value(keys[:1]).run()
-            app.multiselect[1].set_value(["HEAT/HOT WATER"]).run()
+            next(x for x in app.multiselect if x.key == "compare_address_labels_v6").set_value(keys[:1]).run()
+            next(x for x in app.multiselect if x.key == "compare_types").set_value(["HEAT/HOT WATER"]).run()
             self.assertEqual(app.dataframe[0].value.iloc[0]["Số yêu cầu"], 1)
             raw.append(fixture("4", borough="QUEENS", incident_zip="11377", bbl=None, created_date="2026-01-03T03:04:05.000"))
             clean, _, _, _ = clean_profile(pd.DataFrame(raw))
@@ -470,11 +472,11 @@ class RuntimeDashboardTests(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
         st.cache_data.clear()
         app = AppTest.from_file(str(ROOT / "dashboard/app.py"), default_timeout=45).run()
-        next(item for item in app.radio if item.key == "app_mode").set_value("Khám phá lịch sử NYC 311").run()
+        next(item for item in app.button if item.key == "oct11_nav_Tổng quan").click().run()
         self.assertEqual(len(app.exception), 0)
-        self.assertEqual(next(item for item in app.radio if item.key == "history_view").options, ["Tổng quan", "Theo thời gian", "Theo khu vực"])
+        self.assertEqual([item.label for item in app.button if item.key and item.key.startswith("oct11_nav_")], ["Tổng quan", "Theo thời gian", "Theo khu vực", "So sánh địa chỉ"])
         for name in ("Tổng quan", "Theo thời gian", "Theo khu vực"):
-            next(item for item in app.radio if item.key == "history_view").set_value(name).run()
+            next(item for item in app.button if item.key == f"oct11_nav_{name}").click().run()
             self.assertEqual(len(app.exception), 0)
             self.assertEqual(len(app.error), 0)
         next(item for item in app.radio if item.key == "history_geo_metric").set_value("Yêu cầu trên 1.000 dân").run()
@@ -482,8 +484,8 @@ class RuntimeDashboardTests(unittest.TestCase):
         self.assertEqual(len(app.get("plotly_chart")), 2)
         next(item for item in app.radio if item.key == "history_area").set_value("Địa bàn cộng đồng").run()
         self.assertEqual(len(app.exception), 0)
-        next(item for item in app.radio if item.key == "history_view").set_value("Tổng quan").run()
-        app.multiselect[0].set_value([2025]).run()
+        next(item for item in app.button if item.key == "oct11_nav_Tổng quan").click().run()
+        next(item for item in app.multiselect if item.key == "history_years").set_value([2025]).run()
         self.assertEqual(len(app.exception), 0)
         cards = [item.value for item in app.markdown if 'story-metric-value' in item.value]
         self.assertTrue(any('3,655,041' in card for card in cards))
@@ -493,7 +495,7 @@ class RuntimeDashboardTests(unittest.TestCase):
         expected = int(expected.loc[expected.year.eq(2025) & expected.complaint_type.eq("HEAT/HOT WATER"), "requests"].sum())
         cards = [item.value for item in app.markdown if 'story-metric-value' in item.value]
         self.assertTrue(any(f'{expected:,}' in card for card in cards))
-        app.multiselect[0].set_value([]).run()
+        next(item for item in app.multiselect if item.key == "history_years").set_value([]).run()
         self.assertEqual(len(app.exception), 0)
         self.assertTrue(any("Chọn ít nhất một năm" in item.value for item in app.info))
         st.cache_data.clear()
@@ -506,6 +508,7 @@ class RuntimeDashboardTests(unittest.TestCase):
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://fixture.invalid/test"}), \
                 patch("psycopg.connect", side_effect=RuntimeError("connection unavailable")):
             app = AppTest.from_file(str(ROOT / "dashboard/app.py"), default_timeout=45).run()
+            next(x for x in app.button if x.key == "oct11_nav_So sánh địa chỉ").click().run()
             self.assertEqual(len(app.exception), 0)
             self.assertEqual(len(app.error), 1)
             self.assertIn("Chưa đọc được dữ liệu đã xác nhận", app.error[0].value)
